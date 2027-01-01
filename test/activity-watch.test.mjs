@@ -25,6 +25,7 @@ test('tool/result：成功、失败、结构不明的判定', () => {
   assert.equal(toolResultFailed({ ok: false }), true);
   assert.equal(toolResultFailed({ error: 'boom' }), true);
   assert.equal(toolResultFailed({ isError: true }), true);
+  assert.equal(toolResultFailed({ message: { isError: true } }), true);
   assert.equal(toolResultFailed({}), false);
 
   assert.deepEqual(classifyEvent({ type: 'tool/result', data: { name: 'read' } }), {
@@ -37,6 +38,59 @@ test('tool/result：成功、失败、结构不明的判定', () => {
   assert.equal(classifyEvent({ type: 'turn/end', data: { reason: 'error' } }).ok, false);
   assert.equal(classifyEvent({ type: 'turn/end', data: { reason: 'done' } }).ok, true);
   assert.equal(classifyEvent({ type: 'unknown' }), null);
+});
+
+test('0.4 载荷：turn/end.reason 是对象，tool/result 失败在 message.isError、名字来自 tool/call', () => {
+  // turn/end：对象形态（0.3.0-rc.4+）与字符串形态（旧宿主）都认。
+  assert.deepEqual(classifyEvent({ type: 'turn/end', data: { reason: { kind: 'completed' } } }), {
+    kind: 'turn',
+    ok: true,
+    text: 'completed',
+  });
+  assert.equal(classifyEvent({ type: 'turn/end', data: { reason: { kind: 'error', error: { code: '401' } } } }).ok, false);
+  assert.equal(classifyEvent({ type: 'turn/end', data: { reason: { kind: 'aborted', reason: { kind: 'user' } } } }).ok, false);
+  assert.equal(classifyEvent({ type: 'turn/end', data: { reason: 'aborted' } }).ok, false);
+
+  // tool/result：0.4 的 data 是 { message, error? }，名字只在同 callId 的 tool/call 里。
+  const calls = new Map([['c1', 'pwsh']]);
+  assert.deepEqual(
+    classifyEvent(
+      { type: 'tool/result', data: { message: { role: 'tool', toolCallId: 'c1', isError: false, content: [] } } },
+      calls,
+    ),
+    { kind: 'tool', ok: true, text: 'pwsh' },
+  );
+  assert.deepEqual(
+    classifyEvent(
+      {
+        type: 'tool/result',
+        data: {
+          message: { role: 'tool', toolCallId: 'c1', isError: true, content: [] },
+          error: { name: 'ToolError', code: 'ENOENT' },
+        },
+      },
+      calls,
+    ),
+    { kind: 'tool', ok: false, text: 'pwsh' },
+  );
+  // 没有 tool/call 记录时退回错误名 / tool-error。
+  assert.equal(
+    classifyEvent({
+      type: 'tool/result',
+      data: {
+        message: { toolCallId: 'c2', isError: true, content: [] },
+        error: { name: 'ToolError', code: 'ENOENT' },
+      },
+    }).text,
+    'ToolError',
+  );
+  assert.equal(
+    classifyEvent({
+      type: 'tool/result',
+      data: { message: { toolCallId: 'c3', isError: true, content: [] } },
+    }).text,
+    'tool-error',
+  );
 });
 
 test('有成功 → alive（单次工具报错不算坏）', () => {
@@ -124,13 +178,23 @@ test('startActivityWatch：request-finish 只把失败结束记成失败纸条�
       { provider: 'deepseek', failure: { code: '429' } },
       () => Promise.resolve(),
     );
+    // 0.4 会话事件：tool/call → tool/result 的失败与名字；对象型 turn/end.reason。
+    const sessionEvent = (event) => agentHandlers.get('session/event')(undefined, event);
+    sessionEvent({ type: 'tool/call', data: { callId: 'c9', name: 'pwsh' } });
+    sessionEvent({
+      type: 'tool/result',
+      data: { message: { role: 'tool', toolCallId: 'c9', isError: true, content: [] } },
+    });
+    sessionEvent({ type: 'turn/end', data: { reason: { kind: 'error', error: { code: '500' } } } });
     stop();
 
     const saved = readActivity(dir);
-    assert.equal(saved.recent.length, 2);
+    assert.equal(saved.recent.length, 4);
     assert.deepEqual(saved.recent.map((e) => [e.kind, e.ok, e.text]), [
       ['request', false, '401'],
       ['request', false, '429'],
+      ['tool', false, 'pwsh'],
+      ['turn', false, 'error'],
     ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.2 (2027-01-01)
+
+- **补齐 DSH 0.4 的会话事件形态**（2027-01-01）：0.3.0-rc.4 起 `turn/end` 的 `reason` 从字符串变为 `TurnEndReason` 对象（`{ kind: 'completed' | 'aborted' | 'error' | 'blocked' | 'max-tokens' | 'interrupted' | 'forked' }`），旧判定按字符串比较，会把 `error`/`aborted` 的轮次误记为成功。`lib/activity-watch.js` 现同时识别对象与旧字符串形态。另：`tool/result` 的失败标志移到 `message.isError`，工具名也只在同 callId 的 `tool/call` 里；现按 `message.isError` 判失败，并用 `tool/call` 映射还原工具名（无映射时退回 `error.name` / `tool-error`）。
+- 测试：`test/activity-watch.test.mjs` 新增 0.4 载荷用例（对象型 `turn/end.reason`、`message.isError`、`tool/call` 命名）与端到端采集断言。
+
 ## 2.1.1 (2027-01-01)
 
 - **适配 DSH 0.4：恢复请求失败注入与失败纸条**（2027-01-01）：DSH 0.3.0-rc.4 起用 `agent/request-finish`（waterfall，每次请求尝试结束都派发；失败时 `reason.kind` 为 `error`/`aborted`、`reason.failure` 带失败信息、provider 在 `config.provider`）取代只在失败时派发的 `agent/request-error`。`lib/request-watch.js` 与 `lib/activity-watch.js` 改为监听 `agent/request-finish` 且只处理失败结束；同时保留旧 `agent/request-error` 监听，旧宿主行为不变（`engines.dsh` 仍为 `>=0.2.2-alpha.2`）。
