@@ -5,10 +5,15 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import {
   classifyEvent,
   emptyActivity,
+  readActivity,
   recordActivity,
+  startActivityWatch,
   summarizeActivity,
   toolResultFailed,
 } from '../lib/activity-watch.js';
@@ -79,4 +84,55 @@ test('记录上限：只保留最近 50 条', () => {
   }
   assert.equal(state.recent.length, 50);
   assert.equal(state.recent[0].text, '30');
+});
+
+test('startActivityWatch：request-finish 只把失败结束记成失败纸条，旧事件仍兼容', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'dsh-activity-'));
+  try {
+    const handlers = new Map();
+    const ctx = {
+      logger: { info() {} },
+      on(type, handler) {
+        handlers.set(type, handler);
+        return () => {};
+      },
+    };
+    const agentHandlers = new Map();
+    const agent = {
+      id: 'session-a',
+      ctx: {
+        on(type, handler) {
+          agentHandlers.set(type, handler);
+          return () => {};
+        },
+      },
+    };
+
+    const stop = startActivityWatch(ctx, { dir }, { flushMs: 1, now: () => T0 });
+    handlers.get('agent/created')({ agent });
+    await agentHandlers.get('agent/request-finish')(
+      { config: { provider: 'deepseek' }, reason: { kind: 'error', failure: { code: '401' } } },
+      () => Promise.resolve(),
+    );
+    // 正常结束不记失败。
+    await agentHandlers.get('agent/request-finish')(
+      { config: { provider: 'deepseek' }, reason: { kind: 'stop' } },
+      () => Promise.resolve(),
+    );
+    // 旧宿主事件仍被采集。
+    await agentHandlers.get('agent/request-error')(
+      { provider: 'deepseek', failure: { code: '429' } },
+      () => Promise.resolve(),
+    );
+    stop();
+
+    const saved = readActivity(dir);
+    assert.equal(saved.recent.length, 2);
+    assert.deepEqual(saved.recent.map((e) => [e.kind, e.ok, e.text]), [
+      ['request', false, '401'],
+      ['request', false, '429'],
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

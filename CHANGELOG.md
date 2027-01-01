@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.1 (2027-01-01)
+
+- **适配 DSH 0.4：恢复请求失败注入与失败纸条**（2027-01-01）：DSH 0.3.0-rc.4 起用 `agent/request-finish`（waterfall，每次请求尝试结束都派发；失败时 `reason.kind` 为 `error`/`aborted`、`reason.failure` 带失败信息、provider 在 `config.provider`）取代只在失败时派发的 `agent/request-error`。`lib/request-watch.js` 与 `lib/activity-watch.js` 改为监听 `agent/request-finish` 且只处理失败结束；同时保留旧 `agent/request-error` 监听，旧宿主行为不变（`engines.dsh` 仍为 `>=0.2.2-alpha.2`）。
+- 新增/更新测试：`test/inject/request-watch.test.mjs` 覆盖新事件（401 注入、冷却、503 不注入、正常结束不注入、成功产出解冻）与旧事件兼容；`test/activity-watch.test.mjs` 新增监听测试（`request-finish` 只记失败、旧事件兼容）并加入 `npm test`。
+- 兼容声明：`dsh.compatibility.dshReleases` 增加 `0.4.0-rc.2`。
+
 ## 2.1.0 (2026-11-22)
 
 - **恢复校验看「模型能不能用」**（2026-11-22）：`verifyAfterRestart` 增加 `model-unusable` —— 只认**本次重启之后**的纸条记录（`activity.json`，用 `since` 排除旧账）：有成串失败且零成功则判失败，不再因为「进程在、没新 crash log」就报成功；无流量则记 `+model-unverified`，不阻塞。

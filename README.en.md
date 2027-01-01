@@ -13,10 +13,10 @@ One package, eleven Agent tools, one set of startup hooks: restart & wake, core 
 For the second job the plugin does no root-cause analysis and edits no code; it guarantees the model gets back online with the scene that broke it. Not resident by default: until you call `ownshield_arm`, it does nothing on its own.
 
 - Package: `dsh-restart-wake`
-- Version: **2.1.0**
+- Version: **2.1.1**
 - Platform: **restart, cookie cleanup and the self-healing chain are Windows-only**; wake-up, registration and status queries are cross-platform
 - Dependencies: none (Node built-ins only)
-- DSH: requires **≥ `0.2.2-alpha.2`**; tested on `0.2.2-rc.2`
+- DSH: requires **≥ `0.2.2-alpha.2`**; tested on `0.2.2-rc.2` and `0.4.0-rc.2`
 
 > ## Upgrading from 0.1.x to 2.x: just update
 >
@@ -97,7 +97,7 @@ One more note: this chain does not care who caused the failure — it only recog
 
 | DSH version | Plugin version to use | Notes |
 |---|---|---|
-| `≥ 0.2.2-alpha.2` | **2.x (currently 2.1.0)** | Tested on `0.2.2-rc.2`; 11 tools including self-healing. `0.2.2-alpha.2` – `0.2.2-rc.1` not tested individually |
+| `≥ 0.2.2-alpha.2` | **2.x (currently 2.1.1)** | Tested on `0.2.2-rc.2` and `0.4.0-rc.2`; 11 tools including self-healing. `0.2.2-alpha.2` – `0.2.2-rc.1` not tested individually |
 | `0.2.1` (incl. `0.2.1-rc.x`) | **v0.1.5** | Tested on `0.2.1-rc.5`; restart & wake only, **no self-healing**. v0.1.5 declares no `engines.dsh`, so nothing blocks it |
 | Older (0.1.x, 0.2.0) | v0.1.5, unverified | Installs, but untested; upgrade DSH first |
 
@@ -211,7 +211,7 @@ All offline: fake Cordis contexts and stub services drive the real `apply()` and
 
 | Item | Value |
 |---|---|
-| Tested DSH | `0.2.2-rc.2` (Windows, Node 24.21.0) |
+| Tested DSH | `0.2.2-rc.2`, `0.4.0-rc.2` (Windows) |
 | Node | `^22.19.0 \|\| >=24.0.0` |
 | Dependencies | Node built-ins only |
 | Build | none |

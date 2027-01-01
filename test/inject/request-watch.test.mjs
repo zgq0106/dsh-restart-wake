@@ -99,8 +99,11 @@ test('startRequestWatch：失败即投递，冷却内不重复，成功产出后
     return Promise.resolve(undefined)
   }
 
-  // 第一次 401：注入，且把 next() 交还下游。
-  await agentHandlers.get('agent/request-error')({ provider: 'deepseek', failure: { code: '401' } }, next)
+  // 第一次 401（0.4 的 agent/request-finish，失败结束带 reason.failure）：注入，且把 next() 交还下游。
+  await agentHandlers.get('agent/request-finish')(
+    { config: { provider: 'deepseek' }, reason: { kind: 'error', failure: { code: '401' } } },
+    next,
+  )
   await flush()
   assert.equal(prompts.length, 1)
   assert.equal(prompts[0].sessionId, 'session-x')
@@ -109,19 +112,36 @@ test('startRequestWatch：失败即投递，冷却内不重复，成功产出后
   assert.equal(nextCalls, 1, 'waterfall 必须继续下游')
 
   // 冷却内第二次：不注入，但 next 仍然交还。
-  await agentHandlers.get('agent/request-error')({ provider: 'deepseek', failure: { code: '401' } }, next)
+  await agentHandlers.get('agent/request-finish')(
+    { config: { provider: 'deepseek' }, reason: { kind: 'error', failure: { code: '401' } } },
+    next,
+  )
   await flush()
   assert.equal(prompts.length, 1)
   assert.equal(nextCalls, 2)
 
-  // 网络抖动：本来就不注入，也不消耗冷却。
-  await agentHandlers.get('agent/request-error')({ provider: 'deepseek', failure: { code: '503' } }, next)
+  // 网络抖动（503）：本来就不注入，也不消耗冷却。
+  await agentHandlers.get('agent/request-finish')(
+    { config: { provider: 'deepseek' }, reason: { kind: 'error', failure: { code: '503' } } },
+    next,
+  )
+  await flush()
+  assert.equal(prompts.length, 1)
+
+  // 正常结束（非 error/aborted）：不注入，next 照常交还。
+  await agentHandlers.get('agent/request-finish')(
+    { config: { provider: 'deepseek' }, reason: { kind: 'stop' } },
+    next,
+  )
   await flush()
   assert.equal(prompts.length, 1)
 
   // 会话成功产出：冷却清零，下一次失败重新注入。
   agentHandlers.get('session/event')({}, { type: 'assistant/message' })
-  await agentHandlers.get('agent/request-error')({ provider: 'deepseek', failure: { code: '401' } }, next)
+  await agentHandlers.get('agent/request-finish')(
+    { config: { provider: 'deepseek' }, reason: { kind: 'error', failure: { code: '401' } } },
+    next,
+  )
   await flush()
   assert.equal(prompts.length, 2)
 })
@@ -153,6 +173,34 @@ test('startRequestWatch：sessionController 未就绪时不抛错也不投递', 
   const agent = { id: 'session-y', ctx: { on(type, handler) { agentHandlers.set(type, handler); return () => {} } } }
   startRequestWatch(ctx, { deliverTimeoutMs: 1000 })
   handlers.get('ctx:agent/created')({ agent })
-  await agentHandlers.get('agent/request-error')({ provider: 'x', failure: { code: '401' } }, () => Promise.resolve())
+  await agentHandlers.get('agent/request-finish')(
+    { config: { provider: 'x' }, reason: { kind: 'error', failure: { code: '401' } } },
+    () => Promise.resolve(),
+  )
   await flush()
+})
+
+test('startRequestWatch：旧宿主只派发 agent/request-error 时仍照常注入', async () => {
+  const prompts = []
+  const handlers = new Map()
+  const ctx = {
+    logger: { info() {} },
+    get: (name) => (name === 'sessionController'
+      ? { async prompt(request) { prompts.push(request); return { ok: true } } }
+      : undefined),
+    on(type, handler) {
+      handlers.set(`ctx:${type}`, handler)
+      return () => {}
+    },
+  }
+  const agentHandlers = new Map()
+  const agent = { id: 'session-legacy', ctx: { on(type, handler) { agentHandlers.set(type, handler); return () => {} } } }
+
+  startRequestWatch(ctx, { deliverTimeoutMs: 1000, requestWatchCooldownMs: 600_000 })
+  handlers.get('ctx:agent/created')({ agent })
+  await agentHandlers.get('agent/request-error')({ provider: 'deepseek', failure: { code: '401' } }, () => Promise.resolve())
+  await flush()
+  assert.equal(prompts.length, 1)
+  assert.equal(prompts[0].sessionId, 'session-legacy')
+  assert.match(prompts[0].content[0].text, /provider=deepseek/)
 })

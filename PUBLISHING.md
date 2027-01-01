@@ -1,19 +1,19 @@
 # 发布到 GitHub
 
-本包已按可发布状态整理完毕。下面每一步都有可验证的完成信号。当前版本 **2.1.0**。第 1–3 节（建仓库、上传、门面）已于 2026-11-12 完成，这里保留作复用参考。
+本包已按可发布状态整理完毕。下面每一步都有可验证的完成信号。当前版本 **2.1.1**。第 1–3 节（建仓库、上传、门面）已于 2026-11-12 完成，这里保留作复用参考。
 
 ## 0. 发布前自查
 
 ```powershell
 cd <repo>\dsh-restart-wake
 node --check index.js
-npm test                            # 11 套全绿（smoke / ownshield-smoke / bridge / prune / profile-layer / probe-cleanup / inject 三套 / watch / cookie-guard）
+npm test                            # 12 套全绿（smoke / ownshield-smoke / bridge / prune / profile-layer / probe-cleanup / inject 三套 / activity-watch / watch / cookie-guard）
 npm pack --dry-run --json --cache <tmp>\npm-cache
 ```
 
-`npm pack` 应列出 **55 个文件 / 约 756 KB**（压缩包约 234 KB），包含 `index.js`、`lib/`、`scripts/`（恢复链 + 重启）、`test/`、`docs/`、`locale/`、`icon.svg`；**不得包含** `node_modules`、`tools/`、`scripts/ownshield/vendor/`、日志或 `tmp/`。
+`npm pack` 应列出 **55 个文件 / 约 769 KB**（压缩包约 238 KB），包含 `index.js`、`lib/`、`scripts/`（恢复链 + 重启）、`test/`、`docs/`、`locale/`、`icon.svg`；**不得包含** `node_modules`、`tools/`、`scripts/ownshield/vendor/`、日志或 `tmp/`。
 
-### 2.1.0 额外的发布前核对
+### 2.1.1 额外的发布前核对
 
 - [ ] `node tools/sync-ownshield-scripts.mjs` 退出码 0（包内 `scripts/ownshield/` 与开发目录 `tools/ownshield/` 同名文件 sha256 全一致；有差异它自己会列出来）
 - [ ] 包内**没有任何**本机绝对路径（形如 `E:\...` 的盘符路径，含注释与示例）
@@ -74,13 +74,13 @@ git push -u origin main
 ## 4. 版本标签与 Release
 
 ```powershell
-git tag v2.1.0
-git push origin v2.1.0
+git tag v2.1.1
+git push origin v2.1.1
 ```
 
-网页 → Releases → Draft a new release → 选 `v2.1.0` → 描述抄 `CHANGELOG.md` 的 2.1.0 段。正文说明「新增自愈能力、工具 6 → 11」即可，不需要写升级步骤——从 0.1.x 直接更新即可。
+网页 → Releases → Draft a new release → 选 `v2.1.1` → 描述抄 `CHANGELOG.md` 的 2.1.1 段（适配 DSH 0.4 的请求结束事件，旧宿主仍兼容）。
 
-网页上传路线等价做法：Draft a new release → Choose a tag 输入 `v2.1.0` → Create new tag on publish。
+网页上传路线等价做法：Draft a new release → Choose a tag 输入 `v2.1.1` → Create new tag on publish。
 
 ## 5. 验证别人真能装
 
@@ -110,9 +110,9 @@ dsh plugin --profile desktop add github:zgq0106/dsh-restart-wake
 ## 7. 发布后检查清单
 
 - [ ] `package.json` 的 `name` 与仓库名一致
-- [ ] `version` 为 `2.1.0`，`CHANGELOG.md` 顶部有对应段落
+- [ ] `version` 为 `2.1.1`，`CHANGELOG.md` 顶部有对应段落
 - [ ] LICENSE MIT，`license` 字段也是 MIT
-- [ ] `v2.1.0` tag 与 Release 可打开，Release 描述说明 2.0 起合入自愈能力
+- [ ] `v2.1.1` tag 与 Release 可打开，Release 描述说明适配 DSH 0.4 的请求结束事件
 - [ ] `dsh-plugin` 等 topics 已设
 - [ ] 全新 profile（或另一台机器）实测安装 + 重启后 11 个工具可见
 - [ ] README 里没有本机私有路径、内网地址、凭据
